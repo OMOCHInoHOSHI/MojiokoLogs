@@ -1,0 +1,63 @@
+"""設定ファイル (mojioko.toml) の読み込み。無ければ既定値で動く。"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass
+class Config:
+    # 入出力
+    recordings_dir: Path = ROOT / "recordings"
+    output_dir: Path = ROOT / "output"
+    cache_dir: Path = ROOT / "work" / "cache"
+    speakers_file: Path = ROOT / "speakers.json"
+
+    # 文字起こし (faster-whisper)
+    whisper_model: str = "large-v3"
+    batch_size: int = 8
+    beam_size: int = 5
+    # チーム固有の単語（プロジェクト名・人名・技術用語）。認識精度が上がる
+    hotwords: list[str] = field(default_factory=list)
+
+    # 話者分離 (pyannote)
+    diarization_model: str = "pyannote/speaker-diarization-community-1"
+    chunk_minutes: float = 20.0  # 長時間音声をこの長さに区切って話者分離する
+    max_speakers: int = 10  # 1チャンク内の最大話者数
+    # 区切りをまたいで同じ人とみなす声の類似度 (0〜1)。
+    # 別人がまとめられる → 上げる / 同じ人が分かれる → 下げる
+    match_threshold: float = 0.6
+
+    # 出力
+    title: str = "チーム開発 文字起こし"
+    merge_gap_sec: float = 1.5  # 同じ話者の発言をつなげる間隔
+    max_utterance_sec: float = 60.0  # 1つの発言ブロックの最大長
+    break_marker_min: float = 5.0  # これ以上の無録音区間を明示する
+
+    @classmethod
+    def load(cls, path: Path | None = None) -> "Config":
+        path = path or ROOT / "mojioko.toml"
+        cfg = cls()
+        if not path.exists():
+            return cfg
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        flat: dict = {}
+        for k, v in data.items():
+            if isinstance(v, dict):
+                flat.update(v)
+            else:
+                flat[k] = v
+        known = {f.name: f for f in fields(cls)}
+        for k, v in flat.items():
+            if k not in known:
+                raise SystemExit(f"mojioko.toml: 不明な設定項目 '{k}'")
+            if isinstance(getattr(cfg, k), Path):
+                v = Path(v)
+                if not v.is_absolute():
+                    v = ROOT / v
+            setattr(cfg, k, v)
+        return cfg
