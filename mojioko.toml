@@ -10,10 +10,60 @@ hotwords = [
   # "プルリクエスト",
 ]
 
-# 文字起こしモデル。large-v3 が最高精度。速さ優先なら "large-v3-turbo"
-whisper_model = "large-v3"
+# 文字起こしモデル。
+# large-v3-turbo は M4 MacBook Air や複数ファイル処理に最適な高速・高精度モデル。
+# 最高精度優先なら "large-v3"
+whisper_model = "large-v3-turbo"
 
-# 話者の判定
+# 文字起こしのバックエンド: "auto" / "mlx" / "faster-whisper"
+# auto では Apple Silicon Mac なら MLX、それ以外は faster-whisper を使う。
+whisper_backend = "auto"
+
+# 計算デバイス: "auto" / "cuda" / "mps" / "cpu"
+# auto では CUDA → MPS → CPU の順に利用できるものを選ぶ。
+# faster-whisper は MPS 非対応のため、その場合は CPU で動く。
+device = "auto"
+
+# ---- 複数マイクの同期・音漏れ除去 ----
+
+# 自動時刻同期で探す最大のズレ (秒)。10分 = 600
+sync_max_offset_sec = 600.0
+
+# この相互相関スコア以上で一致したときだけ時刻補正を適用する (0〜1)
+sync_min_corr = 0.25
+
+# 同じ発言が両方のマイクに入っているとみなす時間窓 (秒)
+dedup_window_sec = 1.5
+
+# 正規化後の音量がもう一方より何 dB 以上小さければ音漏れとみなすか
+dedup_db_margin = 3.0
+
+# 話者が違っても、テキスト類似度がこれ以上かつ音量差があれば音漏れとして除去する
+dedup_text_sim = 0.45
+
+# ---- 自動録音・タイマー ----
+
+# 録音ファイルを自動で分割する間隔 (分)。途中で落ちても被害を小さくできる
+record_chunk_minutes = 30
+
+# 録音継続中のリマインド通知時刻 (HH:MM)。空文字 "" で無効
+remind_time = "15:00"
+
+# 強制的に録音を終了する時刻 (HH:MM)。空文字 "" で無効
+auto_stop_time = "17:00"
+
+# 録音終了時に自動で `mojioko run` を実行する (時刻同期・重複除去・文字起こし・話者分離まで)
+auto_run_on_stop = true
+
+# 文字起こし完了時に要約 (output/YYYY-MM-DD_summary.md) の生成まで行う
+auto_summarize = true
+
+# 要約に使う外部 AI CLI コマンド。空ならローカル抽出＋AIへのプロンプト案内を出力する
+# 例: summarize_cmd = "claude -p"
+summarize_cmd = ""
+
+# ---- 話者の判定 ----
+
 # 別の人が同じ人にまとめられる → 上げる (0.65〜0.7)
 # 同じ人が 話者3 / 話者5 のように分かれる → 下げる (0.5〜0.55)
 # 変えた後は `mojioko render --renumber` で作り直せる (再文字起こしは不要)

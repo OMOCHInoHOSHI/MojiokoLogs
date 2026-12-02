@@ -17,12 +17,31 @@ class Config:
     cache_dir: Path = ROOT / "work" / "cache"
     speakers_file: Path = ROOT / "speakers.json"
 
-    # 文字起こし (faster-whisper)
-    whisper_model: str = "large-v3"
+    # 文字起こし
+    # large-v3-turbo は高速・高精度。最高精度を優先するなら "large-v3"
+    whisper_model: str = "large-v3-turbo"
+    whisper_backend: str = "auto"  # "auto" / "mlx" / "faster-whisper"
+    device: str = "auto"  # "auto" / "cuda" / "mps" / "cpu"
     batch_size: int = 8
     beam_size: int = 5
     # チーム固有の単語（プロジェクト名・人名・技術用語）。認識精度が上がる
     hotwords: list[str] = field(default_factory=list)
+
+    # 複数マイクの同期・音漏れ除去
+    sync_max_offset_sec: float = 600.0  # 自動時刻同期で探索する最大ズレ秒数 (10分)
+    sync_min_corr: float = 0.25  # これ以上の相互相関があるときだけ時刻補正を適用
+    dedup_window_sec: float = 1.5  # 重複発言とみなす時間窓
+    dedup_db_margin: float = 3.0  # 音量差がこれ以上なら音漏れとみなす (dB)
+    dedup_text_sim: float = 0.45  # 別話者でもテキスト類似度がこれ以上＋音量差なら音漏れ
+
+    # 自動録音・タイマー
+    record_chunk_minutes: float = 30.0  # 録音時の自動ファイル分割間隔
+    remind_time: str = "15:00"  # 録音継続中のリマインド通知時刻 HH:MM (空文字で無効)
+    auto_stop_time: str = "17:00"  # 強制録音終了時刻 HH:MM (空文字で無効)
+    auto_run_on_stop: bool = True  # 録音終了時に自動で `mojioko run` を実行するか
+    auto_summarize: bool = True  # 文字起こし完了時に要約生成を行うか
+    # 外部AI CLIコマンド。空の場合はローカルルールベース抽出＋プロンプト案内にフォールバック
+    summarize_cmd: str = ""
 
     # 話者分離 (pyannote)
     diarization_model: str = "pyannote/speaker-diarization-community-1"

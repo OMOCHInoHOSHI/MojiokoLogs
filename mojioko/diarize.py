@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import gc
+import sys
 import time
 
 import numpy as np
@@ -14,12 +16,26 @@ from .audio import SR
 from .config import Config
 
 
+def _select_device(cfg: Config, torch) -> str:
+    """cfg.device から実際に使うデバイスを決める。"""
+    device = (cfg.device or "auto").strip().lower()
+    if device != "auto":
+        return device
+    if torch.cuda.is_available():
+        return "cuda"
+    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 class Diarizer:
     def __init__(self, cfg: Config):
         import torch
         from pyannote.audio import Pipeline
 
         self.cfg = cfg
+        self._closed = False
+        self.pipe = None
         print(f"  話者分離モデル読み込み: {cfg.diarization_model}", flush=True)
         try:
             pipe = Pipeline.from_pretrained(cfg.diarization_model)
@@ -33,7 +49,9 @@ class Diarizer:
             )
         if pipe is None:
             raise SystemExit("話者分離モデルを読み込めませんでした (利用条件への同意・トークンを確認してください)")
-        pipe.to(torch.device("cuda"))
+        self.device = _select_device(cfg, torch)
+        print(f"  話者分離デバイス: {self.device}", flush=True)
+        pipe.to(torch.device(self.device))
         self.pipe = pipe
 
     def run_chunk(self, audio: np.ndarray) -> tuple[list[list], dict[str, list[float]]]:
@@ -75,3 +93,30 @@ class Diarizer:
             result.append({"offset": off, "turns": turns, "embeddings": embs})
         print(f"\r  話者分離完了 {len(bounds)} チャンク ({time.time() - t0:.0f} 秒)      ", flush=True)
         return result
+
+    def close(self) -> None:
+        """モデルと GPU / MPS のメモリを解放する。何度呼んでも安全。"""
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
+        self.pipe = None
+
+        gc.collect()
+
+        torch = sys.modules.get("torch")
+        if torch is not None:
+            try:
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                if getattr(self, "device", "") == "mps":
+                    mps = getattr(torch, "mps", None)
+                    if mps is not None and hasattr(mps, "empty_cache"):
+                        mps.empty_cache()
+            except Exception:
+                pass
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass

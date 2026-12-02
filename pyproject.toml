@@ -6,19 +6,22 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "torch>=2.6",
     "torchaudio>=2.6",
-    "faster-whisper>=1.1",
+    "faster-whisper>=1.1; sys_platform != 'darwin'",
+    "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "faster-whisper>=1.1; sys_platform == 'darwin' and platform_machine != 'arm64'",
     "av",
     "pyannote.audio>=3.3",
     "scipy",
     "numpy",
+    "sounddevice>=0.5",
 ]
 
 [project.scripts]
 mojioko = "mojioko.cli:main"
 
 [tool.uv.sources]
-torch = { index = "pytorch-cu128" }
-torchaudio = { index = "pytorch-cu128" }
+torch = { index = "pytorch-cu128", marker = "sys_platform == 'win32'" }
+torchaudio = { index = "pytorch-cu128", marker = "sys_platform == 'win32'" }
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
