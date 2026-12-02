@@ -1,102 +1,62 @@
 # MojiokoLogs
 
-対面ミーティングの長時間録音（6時間程度）を、**話者名つき・時刻つきの日本語 Markdown** にするローカルツール。
-すべて手元の PC（GPU）で処理するので無料。出力した Markdown を Muse / NotebookLM などに渡して分析する。
+チーム開発の長時間対面ミーティング（6時間程度・複数人の別会話・席移動あり）を、**複数PC（または1台）で録音し、時刻つき・場所つき・話者名つきの日本語 Markdown と要約**にする完全無料のローカルツールです。
 
-```
-録音（スマホ／ノートPC）→ recordings/ に置く → 文字起こし.bat → output/2026-12-02.md → Muse / NotebookLM
-```
+- Mac（M4 MacBook Air などの Apple Silicon）と Windows（NVIDIA GPU / CPU）の両対応
+- 音声はすべて手元の PC で処理。有料サービスへの登録は不要
+- 一度名前を付けた声は `speakers.json` に記憶され、翌日からは席が変わっても自動で名前が付く
 
-- 文字起こし: faster-whisper large-v3（RTX 3060 で、モデル読み込み込みで実時間の約 20 倍の速さ）
-- 話者分離: pyannote community-1。長時間の音声は 20 分ごとに区切り、区切りをまたいで同じ声を同一人物として照合する
-- 一度名前を付けた声は登録されるので、翌日からは自動で名前が付く
+## 操作説明（毎日の使い方）
 
-## 初回セットアップ（1回だけ）
+### 方法A: OpenCode / Claude / Muse に指示するだけ（全自動・推奨）
 
-1. 依存パッケージ: `uv sync`（済み）
-2. 話者分離モデルの利用条件に同意する（無料）
-   1. https://huggingface.co でアカウントを作る
-   2. https://huggingface.co/pyannote/speaker-diarization-community-1 を開き、利用条件に同意する
-   3. https://huggingface.co/settings/tokens で **Read** 権限のトークンを作る
-   4. このフォルダで `uv run hf auth login` を実行し、トークンを貼り付ける
-3. `mojioko.toml` の `hotwords` に、プロジェクト名・メンバー名・よく使う技術用語を入れる（任意）
+**開始** — 「録音開始して」
 
-## 録音のしかた
+（コマンドで行う場合: `uv run mojioko record start --mic テーブルA`）
 
-- 机の中央に録音機器を置く。6人以上いるので、端の人の声が小さくならない位置に置く
-- **スマホ**: 標準のボイスメモ／レコーダーアプリでよい。機内モードにして充電しながら録る
-- **ノートPC**: Windows の「サウンド レコーダー」でよい。スリープしないよう電源設定を変えておく
-- 昼休みで録音を一度止めて、午前と午後の2ファイルに分けるのがおすすめ（途中で落ちても被害が半分で済む）
-- 改善するなら会議用の全方向 USB マイク（数千円）が一番効く
+- 30分ごとに自動でファイルを分割保存
+- 15:00 に終了忘れのリマインド通知
+- 切り忘れても 17:00 に自動で録音を止め、文字起こしまで実行
 
-**開始時刻の判定**: ファイル名に `20261202_090012` のような日時があればそれを使う。なければ録音ファイルの情報、それもなければ「最終更新日時 − 録音の長さ」から推定する。ずれていたら `mojioko run ファイル --start "2026-12-02 09:00"` で指定する。
+**終了** — 「録音終了して」
 
-## 毎日の使い方
+（コマンドで行う場合: `uv run mojioko record stop`）
 
-1. 録音ファイルを `recordings/` にコピーする
-2. `文字起こし.bat` をダブルクリックする（処理済みのファイルは飛ばすので、何度実行してもよい）
-3. `output/2026-12-02.md` ができる。最後に話者一覧と発言例が出る
+録音停止から次の処理まで自動で実行します。
 
-```
-■ 話者1  発言 52分10秒  未登録
-    09:12:40 じゃあログイン画面は今日中に終わらせる方向で…
-■ 話者2  発言 31分05秒  未登録
-    ...
-```
+1. 複数マイクの時刻同期・音漏れ（重複）除去
+2. 文字起こし・話者分離
+3. `output/YYYY-MM-DD.md`（時刻・場所・話者名つきの文字起こし）と `output/YYYY-MM-DD_summary.md`（要約）を生成
 
-4. 発言例を見て誰かわかったら名前を付ける。Markdown が作り直され、声が登録される
+### 方法B: 録音ファイルを置いて実行する
 
-```
-uv run mojioko name 2026-12-02 話者1=田中 話者2=佐藤 話者4=鈴木
-```
+1. `recordings/` に音声ファイルを置く。複数台で録った場合は `recordings/テーブルA/`、`recordings/テーブルB/` のようにマイクごとのサブフォルダに分ける
+2. Mac は `文字起こし.command`、Windows は `文字起こし.bat` をダブルクリック（または `uv run mojioko run`）
+3. `output/YYYY-MM-DD.md` と `output/YYYY-MM-DD_summary.md` ができる
 
-翌日以降、登録済みの人には最初から名前が付く。新しく来た人や、マイクの位置が変わって照合できなかった人だけが「話者N」になる。
+### 話者に名前を付ける（初回のみ）
 
-## 出力例
-
-```markdown
-## 9時台
-
-**09:05:00 田中**: おはようございます。じゃあ今日の作業の確認から始めましょう。
-
-**09:05:11 佐藤**: はい、ログイン画面は完成しました。ただ、パスワードを忘れたときの画面がまだです。
-
-*（録音なし 12:01 〜 12:58）*
-```
-
-先頭に YAML の日付・参加者・時間帯と、話者ごとの発言時間の表が付く。Muse・NotebookLM・ChatGPT のどれに入れてもそのまま読める。
-
-## Muse / NotebookLM に渡す
-
-- **NotebookLM**: ノートブックを1つ作り、毎日の `.md` をソースとして追加する（Google ドライブ経由でもアップロードでもよい）。1週間分ためてから質問すると「先週決めたこと」も引ける
-- **Muse など**: `.md` を添付して `prompts/analyze.md` のプロンプトを貼る
+1. `uv run mojioko speakers` で発言例を確認する
+2. `uv run mojioko name 2026-12-03 話者1=田中 話者2=佐藤` で登録する
+3. 声紋が `speakers.json` に保存され、翌日からは席を移動しても自動で名前が付く
 
 ## コマンド一覧
 
 | コマンド | 内容 |
 |---|---|
-| `uv run mojioko run [ファイル...]` | 処理して Markdown を出力（省略時は `recordings/` 全部） |
-| `uv run mojioko run --no-diarize` | 話者分離なし（セットアップ前でも使える） |
-| `uv run mojioko speakers [日付]` | 話者一覧と発言例 |
-| `uv run mojioko name 日付 話者1=田中 ...` | 名前を付けて声を登録 |
-| `uv run mojioko enroll 田中 声.m4a` | 本人だけが 10〜30 秒話した録音から声を登録 |
-| `uv run mojioko forget 田中` | 登録した声を削除 |
-| `uv run mojioko render [日付] [--renumber]` | 設定を変えた後に Markdown だけ作り直す（再文字起こしはしない） |
+| `uv run mojioko record start [--mic 名前] [--broadcast]` | 録音を開始する |
+| `uv run mojioko record stop [--broadcast]` | 録音を停止し、同期・文字起こし・要約まで実行する |
+| `uv run mojioko record status` | 録音の状態を確認する |
+| `uv run mojioko record node --mic 名前` | このPCを録音専用ノードとして待機させる |
+| `uv run mojioko run [ファイル...]` | `recordings/`（または指定ファイル）を処理して Markdown と要約を出力する |
+| `uv run mojioko speakers [日付]` | 話者一覧と発言例を表示する |
+| `uv run mojioko name 日付 話者1=田中 ...` | 話者に名前を付けて声紋を登録する |
+| `uv run mojioko enroll 田中 声.m4a` | 本人だけが話した録音から声紋を登録する |
+| `uv run mojioko forget 田中` | 登録した声紋を削除する |
+| `uv run mojioko render [日付] [--renumber]` | 保存済みの結果から Markdown と要約を作り直す（再文字起こしなし） |
 
-## うまくいかないとき
+## 詳細ドキュメント
 
-| 症状 | 対処 |
-|---|---|
-| 別の人が同じ名前になる | `mojioko.toml` の `match_threshold` を 0.65〜0.7 に上げて `uv run mojioko render --renumber` |
-| 同じ人が「話者3」「話者5」に分かれる | `match_threshold` を 0.5〜0.55 に下げる。または両方に同じ名前を付ける（`name 日付 話者3=田中 話者5=田中`） |
-| 用語の聞き間違いが多い | `hotwords` に追加して `uv run mojioko run --force` |
-| 発言の最初や最後の1〜2文字が前後の人に付く | 話者の切り替わり位置の誤差による。現状の仕様 |
-
-## フォルダ
-
-| 場所 | 中身 |
-|---|---|
-| `recordings/` | 録音を置く場所。処理後は消してもよい（結果は `work/` に残る） |
-| `output/` | 日ごとの Markdown |
-| `work/cache/` | ファイルごとの文字起こし・話者分離の結果（再処理を省くため） |
-| `speakers.json` | 登録した声（数値ベクトルのみで、音声は保存しない） |
+- [初回セットアップ・複数PC共有設定](docs/setup.md)
+- [仕組み・保存先・コンフリクト防止仕様](docs/architecture.md)
+- [うまくいかないとき・調整方法](docs/troubleshooting.md)
