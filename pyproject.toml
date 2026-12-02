@@ -1,0 +1,33 @@
+[project]
+name = "mojioko"
+version = "0.1.0"
+description = "長時間の対面ミーティング録音を、話者付きの日本語 Markdown 文字起こしにするローカルツール"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.6",
+    "torchaudio>=2.6",
+    "faster-whisper>=1.1",
+    "av",
+    "pyannote.audio>=3.3",
+    "scipy",
+    "numpy",
+]
+
+[project.scripts]
+mojioko = "mojioko.cli:main"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mojioko"]
